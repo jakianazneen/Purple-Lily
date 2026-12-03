@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Lily Point-Lines — Sky Blush</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --panel-bg: rgba(255, 253, 250, 0.66);
+    --panel-border: rgba(58, 48, 40, 0.10);
+    --ink: #332c26;
+    --ink-soft: #6b6158;
+    --accent: #c56a86;
+  }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #f4efe7;
+    overflow: hidden;
+    color: var(--ink);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  canvas#gl {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+    touch-action: none;
+  }
+  canvas#gl:active { cursor: grabbing; }
+  .serif-title { font-family: 'Cormorant Garamond', Georgia, serif; }
+  .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+  .vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+    background:
+      radial-gradient(125% 88% at 50% 42%, rgba(255, 255, 255, 0) 52%, rgba(104, 84, 62, 0.10) 100%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 26%);
+  }
+
+  .glass {
+    background: var(--panel-bg);
+    backdrop-filter: blur(18px) saturate(1.08);
+    -webkit-backdrop-filter: blur(18px) saturate(1.08);
+    border: 1px solid var(--panel-border);
+    box-shadow: 0 10px 34px rgba(64, 48, 30, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  }
+
+  /* Range sliders */
+  input[type="range"].studio-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 2px;
+    background: rgba(58, 48, 40, 0.18);
+    border-radius: 999px;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"].studio-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #fffdf9;
+    border: 1.5px solid rgba(197, 106, 134, 0.85);
+    box-shadow: 0 1px 3px rgba(60, 40, 25, 0.22);
+    transition: transform 0.15s ease;
+  }
+  input[type="range"].studio-range::-webkit-slider-thumb:hover { transform: scale(1.2); }
+  input[type="range"].studio-range::-moz-range-thumb {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #fffdf9;
+    border: 1.5px solid rgba(197, 106, 134, 0.85);
+    cursor: pointer;
+  }
+
+  /* Layer + palette pills */
+  .layer-btn {
+    padding: 6px 8px;
+    border-radius: 9px;
+    border: 1px solid rgba(58, 48, 40, 0.10);
+    background: transparent;
+    color: #9b9086;
+    font-size: 11px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .layer-btn.on {
+    border-color: rgba(58, 48, 40, 0.22);
+    background: rgba(58, 48, 40, 0.06);
+    color: #332c26;
+  }
+  .layer-btn:hover { border-color: rgba(58, 48, 40, 0.24); }
+
+  .palette-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 9px;
+    border-radius: 10px;
+    border: 1px solid rgba(58, 48, 40, 0.10);
+    background: rgba(255, 255, 255, 0.34);
+    color: #6b6158;
+    font-size: 11px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .palette-btn.on {
+    border-color: rgba(197, 106, 134, 0.55);
+    background: rgba(255, 255, 255, 0.78);
+    color: #332c26;
+  }
+  .palette-btn:hover { background: rgba(255, 255, 255, 0.62); }
+
+  /* Navigation buttons */
+  .nav-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #5c534b;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .nav-btn:hover { color: #2f2925; background: rgba(51, 44, 38, 0.07); }
+  .nav-toggle {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: #4e463f;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .nav-toggle:hover { color: #2f2925; background: rgba(51, 44, 38, 0.06); }
+  .nav-toggle.active { color: #2f2925; background: rgba(51, 44, 38, 0.09); }
+
+  .studio-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(58, 48, 40, 0.12);
+    background: rgba(58, 48, 40, 0.05);
+    color: #3a332d;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .studio-btn:hover { background: rgba(58, 48, 40, 0.10); }
+  .ghost-btn {
+    padding: 8px 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(58, 48, 40, 0.12);
+    background: rgba(255, 255, 255, 0.36);
+    color: #7a7067;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .ghost-btn:hover { background: rgba(255, 255, 255, 0.7); color: #3a332d; }
+  .text-reset-btn {
+    padding: 3px 7px;
+    border-radius: 7px;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #8a7f75;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .text-reset-btn:hover { color: #332c26; background: rgba(58, 48, 40, 0.06); }
+
+  /* Soft point toggle */
+  .soft-toggle {
+    width: 36px;
+    height: 20px;
+    border-radius: 999px;
+    background: rgba(58, 48, 40, 0.16);
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s ease;
+    flex: none;
+  }
+  .soft-toggle.on { background: rgba(197, 106, 134, 0.68); }
+  .soft-toggle .dot {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: #fffdf9;
+    box-shadow: 0 1px 3px rgba(60, 40, 25, 0.25);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .soft-toggle.on .dot { transform: translateX(16px); }
+
+  .ui-layer { transition: opacity 0.35s ease; }
+  body.ui-hidden .ui-layer { opacity: 0; pointer-events: none; }
+
+  .drawer {
+    transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    transform-origin: bottom right;
+  }
+  .drawer.closed {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+    pointer-events: none;
+  }
+
+  .toast {
+    left: 50%;
+    transform: translate(-50%, 10px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  .toast.hidden-toast {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+    pointer-events: none;
+  }
+  .toast:not(.hidden-toast) { transform: translate(-50%, 0); }
+
+  .panel-scroll::-webkit-scrollbar { width: 4px; }
+  .panel-scroll::-webkit-scrollbar-thumb {
+    background: rgba(58, 48, 40, 0.16);
+    border-radius: 999px;
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="vignette"></div>
+
+<!-- Museum plate header -->
+<header class="ui-layer fixed top-5 left-6 z-20 pointer-events-none select-none">
+  <div class="flex items-baseline gap-3">
+    <h1 class="serif-title text-2xl sm:text-3xl font-normal tracking-wide text-stone-900 leading-none">
+      Lily Point-Lines
+    </h1>
+    <span id="seedBadge" class="mono text-[10px] tracking-widest uppercase text-stone-500">
+      № 20261110
+    </span>
+  </div>
+  <p id="statsLine" class="mt-1.5 mono text-[10px] tracking-wider text-stone-500">
+    LILIUM ‘SKY BLUSH’ · PROCEDURAL POINT STUDY
+  </p>
+</header>
+
+<!-- Interaction hint -->
+<div id="hintPill" class="ui-layer fixed bottom-5 left-6 z-20 hidden sm:flex items-center gap-2 text-[11px] text-stone-500 tracking-wide pointer-events-none transition-opacity duration-700">
+  <span>Drag to orbit</span>
+  <span class="text-stone-400/60">·</span>
+  <span>Scroll to zoom</span>
+  <span class="text-stone-400/60">·</span>
+  <span>Space to pause</span>
+  <span class="text-stone-400/60">·</span>
+  <span>H to hide UI</span>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast hidden-toast fixed bottom-16 z-30 glass rounded-full px-4 py-1.5 text-xs tracking-wide text-stone-800 pointer-events-none">
+  Snapshot saved
+</div>
+
+<!-- Collapsible studio controls -->
+<aside id="drawer" class="ui-layer drawer closed fixed bottom-16 right-5 z-20 w-[300px] max-w-[calc(100vw-2.5rem)] max-h-[calc(100vh-7rem)] glass rounded-2xl p-4 text-xs flex flex-col">
+  <div class="flex items-center justify-between pb-3 border-b border-stone-900/10">
+    <div>
+      <div class="text-[11px] font-medium tracking-widest uppercase text-stone-800">Botanical Studio</div>
+      <div id="vertexCount" class="mono text-[10px] text-stone-500 mt-0.5">—</div>
+    </div>
+    <button id="btnResetParams" class="text-reset-btn">Reset</button>
+  </div>
+
+  <div class="panel-scroll overflow-y-auto pr-1 mt-3 space-y-4">
+    <!-- Palettes -->
+    <div>
+      <div class="text-[10px] uppercase tracking-widest text-stone-500 mb-2">Chromatic Study</div>
+      <div id="paletteGrid" class="grid grid-cols-2 gap-1.5">
+        <button data-palette="0" class="palette-btn on">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:linear-gradient(135deg,#eaa6b6,#9fc4e2 55%,#e3f0f8)"></span>
+          Sky Blush
+        </button>
+        <button data-palette="1" class="palette-btn">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:linear-gradient(135deg,#b9abd9,#e9e4f4)"></span>
+          Lavender Mist
+        </button>
+        <button data-palette="2" class="palette-btn">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:linear-gradient(135deg,#efc0a0,#f8e8d8)"></span>
+          Peach Dawn
+        </button>
+        <button data-palette="3" class="palette-btn">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:linear-gradient(135deg,#d6d1ca,#f8f6f3)"></span>
+          Porcelain
+        </button>
+      </div>
+    </div>
+
+    <!-- Layers -->
+    <div>
+      <div class="text-[10px] uppercase tracking-widest text-stone-500 mb-2">Geometry Layers</div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button id="togPts" class="layer-btn on">Points</button>
+        <button id="togConn" class="layer-btn on">Filaments</button>
+        <button id="togHair" class="layer-btn on">Hairs</button>
+      </div>
+    </div>
+
+    <!-- Sliders -->
+    <div class="space-y-3">
+      <div>
+        <div class="flex justify-between text-[11px] mb-1">
+          <span class="text-stone-600">Wind Flow</span>
+          <span id="valFlow" class="mono text-stone-500">0.80×</span>
+        </div>
+        <input id="slFlow" type="range" min="0" max="2" step="0.05" value="0.8" class="studio-range">
+      </div>
+      <div>
+        <div class="flex justify-between text-[11px] mb-1">
+          <span class="text-stone-600">Tempo</span>
+          <span id="valSpeed" class="mono text-stone-500">0.85×</span>
+        </div>
+        <input id="slSpeed" type="range" min="0" max="2" step="0.05" value="0.85" class="studio-range">
+      </div>
+      <div>
+        <div class="flex justify-between text-[11px] mb-1">
+          <span class="text-stone-600">Point Grain</span>
+          <span id="valSize" class="mono text-stone-500">1.00×</span>
+        </div>
+        <input id="slSize" type="range" min="0.5" max="2.4" step="0.05" value="1" class="studio-range">
+      </div>
+      <div>
+        <div class="flex justify-between text-[11px] mb-1">
+          <span class="text-stone-600">Filament Density</span>
+          <span id="valConn" class="mono text-stone-500">8%</span>
+        </div>
+        <input id="slConn" type="range" min="0" max="0.6" step="0.02" value="0.08" class="studio-range">
+      </div>
+      <div>
+        <div class="flex justify-between text-[11px] mb-1">
+          <span class="text-stone-600">Petal Hair Glow</span>
+          <span id="valHair" class="mono text-stone-500">50%</span>
+        </div>
+        <input id="slHair" type="range" min="0" max="1" step="0.02" value="0.5" class="studio-range">
+      </div>
+    </div>
+
+    <!-- Soft points -->
+    <div class="flex items-center justify-between pt-2 border-t border-stone-900/10">
+      <span class="text-[11px] text-stone-600">Soft Circular Points</span>
+      <button id="togSoft" aria-pressed="true" class="soft-toggle on">
+        <span class="dot"></span>
+      </button>
+    </div>
+
+    <!-- Seed -->
+    <div class="pt-2 border-t border-stone-900/10 flex items-center gap-2">
+      <button id="btnRegen" class="studio-btn flex-1">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+        New Specimen
+      </button>
+      <button id="btnOrigSeed" class="ghost-btn mono">Original</button>
+    </div>
+  </div>
+</aside>
+
+<!-- Floating action bar -->
+<nav class="ui-layer fixed bottom-5 right-5 z-20 flex items-center gap-1 glass rounded-full p-1.5">
+  <button id="btnPlay" class="nav-btn" title="Pause / Resume (Space)">
+    <svg id="iconPause" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+    <svg id="iconPlay" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+  </button>
+
+  <button id="btnResetCam" class="nav-btn" title="Reset Camera (0)">
+    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+  </button>
+
+  <button id="btnSnap" class="nav-btn" title="Save PNG Snapshot (S)">
+    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+  </button>
+
+  <div class="w-px h-4 bg-stone-900/10 mx-0.5"></div>
+
+  <button id="btnDrawer" class="nav-toggle" title="Studio Controls (C)">
+    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+    <span>Controls</span>
+  </button>
+</nav>
+
+<script>
+const TAU = Math.PI * 2;
+const INITIAL_SEED = 20261110;
+const cv = document.getElementById('gl');
+const gl = cv.getContext('webgl', {
+  antialias: true,
+  alpha: false,
+  preserveDrawingBuffer: true
+});
+
+if (!gl) {
+  document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;color:#332c26;font-family:sans-serif">WebGL is not supported by your browser.</div>';
+  throw new Error('WebGL not supported');
+}
+
+// Deterministic PRNG (same generator as the original artwork)
+let currentSeed = INITIAL_SEED;
+let seed = INITIAL_SEED;
+function rand() {
+  seed = (seed * 1664525 + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+const rnd = (a, b) => a + rand() * (b - a);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const smooth = (a, b, x) => {
+  x = clamp((x - a) / (b - a));
+  return x * x * (3 - 2 * x);
+};
+const mix3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const norm = v => {
+  const l = Math.hypot(...v) || 1;
+  return v.map(x => x / l);
+};
+const cross = (a, b) => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0]
+];
+
+const LIGHT = norm([-.35, .55, .78]);
+
+let PTS = [], HAIR = [], CONN = [];
+let surfSamples = [];
+
+function put(arr, p, c, v, s, flag) {
+  arr.push(p[0], p[1], p[2], c[0], c[1], c[2], v[0], v[1], v[2], s, flag);
+}
+
+function frame(center, axis) {
+  const Z = norm(axis);
+  let X = cross([0, 1, 0], Z);
+  if (Math.hypot(...X) < 1e-3) X = [1, 0, 0];
+  X = norm(X);
+  const Y = cross(Z, X);
+  return {
+    pt: p => [
+      center[0] + X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2],
+      center[1] + X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2],
+      center[2] + X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2]
+    ],
+    dir: p => [
+      X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2],
+      X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2],
+      X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2]
+    ]
+  };
+}
+
+// Curved lily petal surface: a swept, tapering, gently ruffled blade
+function petalSurface(o) {
+  const N = 140;
+  const R = new Float32Array(N + 1);
+  const Zt = new Float32Array(N + 1);
+  const PH = new Float32Array(N + 1);
+  let r = .03 * o.L, z = 0;
+  for (let i = 0; i <= N; i++) {
+    const u = i / N;
+    const ph = o.phi0 + o.a1 * u + o.a2 * u * u * u;
+    R[i] = r;
+    Zt[i] = z;
+    PH[i] = ph;
+    r += Math.sin(ph) * o.L / N;
+    z += Math.cos(ph) * o.L / N;
+  }
+  const ca = Math.cos(o.az), sa = Math.sin(o.az);
+  const width = u => o.W * Math.pow(
+    Math.sin(Math.PI * Math.pow(clamp(u), .78)), .72
+  );
+  function pos(u, v) {
+    const uc = clamp(u);
+    const f = uc * N;
+    const i = Math.min(N - 1, f | 0);
+    const t = f - i;
+    const rr = R[i] + (R[i + 1] - R[i]) * t;
+    const zz = Zt[i] + (Zt[i + 1] - Zt[i]) * t;
+    const ph = PH[i] + (PH[i + 1] - PH[i]) * t;
+    const w = width(uc);
+    const nr = -Math.cos(ph), nz = Math.sin(ph);
+    const tw = o.tw * uc;
+    const ct = Math.cos(tw), st = Math.sin(tw);
+    const off = w * (
+      -o.k * v * v +
+      o.ruf * Math.sin(uc * o.fr + o.ph + v * 1.3) * v * v * smooth(.15, .6, uc) +
+      o.ruf * .5 * Math.sin(uc * o.fr * 2.3 + o.ph * 2 - v * 2) * Math.abs(v) * v * v * uc -
+      .10 * Math.exp(-(v * v) / .02)
+    );
+    const sv = v * w;
+    const sideAmt = sv * ct - off * st;
+    const nAmt = sv * st + off * ct;
+    const rad = rr + nr * nAmt;
+    const zloc = zz + nz * nAmt;
+    const tang = sideAmt + o.bend * uc * uc * o.L;
+    return [
+      ca * rad - sa * tang,
+      sa * rad + ca * tang,
+      zloc
+    ];
+  }
+  function inner(u) {
+    const i = Math.round(clamp(u) * N);
+    const ph = PH[i];
+    return [-Math.cos(ph) * ca, -Math.cos(ph) * sa, Math.sin(ph)];
+  }
+  return { pos, width, inner };
+}
+
+// Pastel "Sky Blush" botanical palette
+const C = {
+  blush: [.94, .60, .70],
+  rose: [.88, .40, .54],
+  sky: [.58, .79, .93],
+  ice: [.85, .93, .98],
+  throat: [.92, .95, .76],
+  nectar: [.82, .87, .48],
+  deep: [.70, .16, .36],
+  backPink: [.92, .74, .81],
+  backBlue: [.73, .87, .96],
+  leafD: [.17, .33, .12],
+  leafL: [.43, .62, .27]
+};
+
+function addPetal(fr, o, mode, nPts, nHair) {
+  const S = petalSurface(o);
+  const spots = [];
+  if (mode !== 'leaf') {
+    for (let i = 0; i < 150; i++) {
+      spots.push([
+        .05 + .58 * Math.pow(rand(), 1.3),
+        rnd(-.75, .75),
+        rnd(.0028, .0095) * o.L
+      ]);
+    }
+  }
+  for (let i = 0; i < nPts; i++) {
+    const u = Math.pow(rand(), .85);
+    const v = rnd(-1, 1);
+    const av = Math.abs(v);
+    const P = S.pos(u, v);
+    const e = .004;
+    const Pu = S.pos(u + e, v);
+    const Pv = S.pos(u, v + e);
+    let nl = norm(cross(
+      Pu.map((x, j) => x - P[j]),
+      Pv.map((x, j) => x - P[j])
+    ));
+    const ni = S.inner(u);
+    if (nl.reduce((s, x, j) => s + x * ni[j], 0) < 0)
+      nl = nl.map(x => -x);
+    let n = fr.dir(nl);
+    const W = fr.pt(P);
+    const front = n[2] > 0;
+    if (!front) n = n.map(x => -x);
+    let c;
+    if (mode === 'leaf') {
+      c = mix3(C.leafD, C.leafL, .22 + .5 * rand() * u);
+      if (av < .06) c = mix3(c, C.leafL, .6);
+    } else if (front) {
+      // Pink heart, sky-blue blades, icy tips, pale green throat
+      const blueAmt = clamp(
+        smooth(.06, .44, u) * (.35 + .65 * smooth(.03, .7, av))
+      );
+      c = mix3(C.blush, C.sky, blueAmt);
+      c = mix3(c, C.rose, (1 - smooth(.02, .32, u)) * (1 - smooth(.02, .55, av)) * .5);
+      c = mix3(c, C.ice, smooth(.82, 1, av) * .45 + smooth(.88, 1, u) * .28);
+      const throat = (1 - smooth(.02, .22, u)) * (1 - smooth(.02, .32, av));
+      c = mix3(c, C.throat, throat * .85);
+      const nect = (1 - smooth(.01, .14, u)) * (1 - smooth(0, .18, av));
+      c = mix3(c, C.nectar, nect * .7);
+    } else {
+      c = mix3(C.backBlue, C.backPink, (1 - smooth(0, .45, av)) * .65);
+      c = mix3(c, C.ice, smooth(.8, 1, av) * .5);
+    }
+    if (mode !== 'leaf' && front && u < .75) {
+      const w = S.width(u);
+      for (let s = 0; s < spots.length; s++) {
+        const sp = spots[s];
+        const du = (u - sp[0]) * o.L;
+        const dv = (v - sp[1]) * w;
+        if (du * du * .5 + dv * dv < sp[2] * sp[2]) {
+          c = mix3(c, C.deep, .85 * (1 - smooth(.5, .72, u)));
+          break;
+        }
+      }
+    }
+    const diff = Math.max(
+      0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]
+    );
+    let sh = (.42 + .68 * diff) *
+      (.62 + .38 * smooth(0, .3, u)) *
+      (.9 + .18 * rand());
+    if (rand() < .04) sh *= 1.25;
+    c = c.map(x => Math.min(1, x * sh));
+    put(PTS, W, c, [0, 0, 0], rand(), 0);
+    if (i % 14 === 0) surfSamples.push(W);
+  }
+  for (let i = 0; i < nHair; i++) {
+    const u = .06 + .94 * Math.pow(rand(), .8);
+    const v = rand() < .5 ? -1 : 1;
+    const P = S.pos(u, v);
+    const Q = S.pos(Math.min(1.02, u + .03 * rnd(-1, 2)), v * 1.3);
+    let d = norm(Q.map((x, j) => x - P[j]));
+    d = norm(d.map(x => x + rnd(-.45, .45)));
+    const len = o.L * rnd(.025, .075) *
+      (rand() < .08 ? 2.2 : 1) *
+      (mode === 'leaf' ? .6 : 1);
+    const W = fr.pt(P);
+    const V = fr.dir(d).map(x => x * len);
+    const base = mode === 'leaf' ? [.45, .6, .3] : [.90, .95, .98];
+    const tip = mode === 'leaf' ? [.7, .8, .55] : [1, 1, 1];
+    const s = rand();
+    put(HAIR, W, base, V, s, 0);
+    put(HAIR, W, tip, V, s, 1);
+  }
+}
+
+function petalOpts(L, az, inner) {
+  return {
+    L: L * rnd(.92, 1.05),
+    W: L * (inner ? rnd(.235, .27) : rnd(.185, .22)),
+    az,
+    phi0: rnd(.62, .85),
+    a1: rnd(.85, 1.15),
+    a2: rnd(1.05, 1.95),
+    tw: rnd(-1, 1),
+    bend: rnd(-.18, .18),
+    k: rnd(.22, .4),
+    ruf: rnd(.16, .3),
+    fr: rnd(16, 26),
+    ph: rnd(0, TAU)
+  };
+}
+
+// Long pale stamens with warm pollen tips and a soft green pistil
+function addStamens(fr, L) {
+  const base = rnd(0, TAU);
+  for (let i = 0; i < 7; i++) {
+    const pist = i === 6;
+    const a = pist ? rnd(0, TAU) : base + i * TAU / 6 + rnd(-.25, .25);
+    const len = L * (pist ? .80 : rnd(.60, .72));
+    const spread = pist ? .13 : rnd(.28, .44);
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const at = t => {
+      const r = spread * len * t * t;
+      const z = len * t * (1 - .15 * t);
+      return [ca * r, sa * r, z];
+    };
+    for (let k = 0; k < 520; k++) {
+      const t = rand(), p = at(t), j = .007 * L;
+      const c = pist ? [.76, .84, .55] :
+        mix3([.98, .96, .92], [.97, .88, .90], t);
+      const sh = rnd(.72, 1.12);
+      put(PTS, fr.pt([
+        p[0] + rnd(-j, j),
+        p[1] + rnd(-j, j),
+        p[2] + rnd(-j, j)
+      ]), c.map(x => Math.min(1, x * sh)), [0, 0, 0], rand(), 0);
+    }
+    const tip = at(1), t0 = at(.96);
+    const ax = norm(tip.map((x, j) => x - t0[j]));
+    const side = norm(cross(ax, [ca, sa, .3]));
+    for (let k = 0; k < (pist ? 160 : 420); k++) {
+      const s = rnd(-1, 1), th = rnd(0, TAU);
+      const rr = (pist ? .022 : .02) * L * Math.sqrt(1 - s * s);
+      const along = pist ? ax : side;
+      const o2 = cross(along, pist ? side : ax);
+      const hl = (pist ? .02 : .075) * L;
+      const p = [0, 1, 2].map(q =>
+        tip[q] + along[q] * s * hl +
+        (o2[q] * Math.cos(th) + (pist ? side[q] : ax[q]) * Math.sin(th)) * rr
+      );
+      const c = pist ? [.62, .73, .40] :
+        mix3([.82, .46, .18], [.94, .62, .30], rand());
+      put(PTS, fr.pt(p), c, [0, 0, 0], rand(), 0);
+    }
+  }
+}
+
+function addLily(center, axis, L, opts = {}) {
+  const fr = frame(center, axis);
+  const base = rnd(0, TAU);
+  const n = opts.n || 15000;
+  for (let k = 0; k < 2; k++) {
+    for (let i = 0; i < 3; i++) {
+      const az = base + i * TAU / 3 + (k ? TAU / 6 : 0) + rnd(-.12, .12);
+      addPetal(
+        fr,
+        petalOpts(L, az, k === 1),
+        'lily',
+        k ? n : n * .8 | 0,
+        650
+      );
+    }
+  }
+  addStamens(fr, L);
+}
+
+function addLeaf(origin, axis, az, L) {
+  const fr = frame(origin, axis);
+  addPetal(fr, {
+    L,
+    W: L * .15,
+    az,
+    phi0: rnd(.9, 1.3),
+    a1: rnd(.2, .6),
+    a2: rnd(0, .5),
+    tw: rnd(-.5, .5),
+    bend: rnd(-.1, .1),
+    k: .5,
+    ruf: .05,
+    fr: 9,
+    ph: rnd(0, TAU)
+  }, 'leaf', 6500, 160);
+}
+
+function addStem(a, ctrl, b, rad) {
+  for (let i = 0; i < 4200; i++) {
+    const t = rand(), m = 1 - t, th = rnd(0, TAU);
+    const c = [0, 1, 2].map(q =>
+      m * m * a[q] + 2 * m * t * ctrl[q] + t * t * b[q]
+    );
+    const n = [Math.cos(th), 0, Math.sin(th)];
+    const p = [
+      c[0] + n[0] * rad,
+      c[1],
+      c[2] + n[2] * rad
+    ];
+    const sh = (.30 + .75 * Math.max(
+      0, n[0] * LIGHT[0] + Math.abs(n[2]) * LIGHT[2]
+    )) * rnd(.85, 1.12);
+    put(PTS, p, [.55 * sh, .70 * sh, .40 * sh], [0, 0, 0], rand(), 0);
+    if (i % 40 === 0) surfSamples.push(p);
+  }
+}
+
+// Three-bloom bouquet, stacked like the reference photograph
+function buildScene(newSeed) {
+  currentSeed = newSeed >>> 0;
+  seed = currentSeed;
+  PTS = [];
+  HAIR = [];
+  CONN = [];
+  surfSamples = [];
+
+  const root = [.05, -2.65, -.3];
+  const F = [
+    { c: [.32, .95, -.15], a: [.10, .30, .95], L: .98 },
+    { c: [-.38, .15, .38], a: [-.04, .02, .99], L: 1.22 },
+    { c: [.10, -1.00, .10], a: [-.16, -.10, .98], L: 1.12 }
+  ];
+
+  for (const f of F) {
+    const ax = norm(f.a);
+    const back = [
+      f.c[0] - ax[0] * .55,
+      f.c[1] - ax[1] * .55 - .35,
+      f.c[2] - ax[2] * .55
+    ];
+    addStem(f.c, back, root, .03);
+  }
+
+  addLeaf([-.55, -.25, -.3], [-.2, .45, .85], 3.0, .85);
+  addLeaf([.25, -.35, -.4], [.4, .5, .7], .6, .7);
+
+  for (const f of F) addLily(f.c, f.a, f.L);
+
+  // Gossamer horizontal filaments, kept very subtle on the cream ground
+  const bins = new Map(), bh = .022;
+  surfSamples.forEach((p, i) => {
+    const k = Math.floor(p[1] / bh);
+    if (!bins.has(k)) bins.set(k, []);
+    bins.get(k).push(i);
+  });
+  let made = 0, guard = 0;
+  while (made < 4000 && guard++ < 160000) {
+    const a = surfSamples[rand() * surfSamples.length | 0];
+    const row = bins.get(
+      Math.floor(a[1] / bh) + (rand() * 3 | 0) - 1
+    );
+    if (!row) continue;
+    const b = surfSamples[row[rand() * row.length | 0]];
+    const dx = Math.abs(a[0] - b[0]);
+    if (dx < .25 || dx > 1.3) continue;
+    const z = Math.min(a[2], b[2]) - rnd(.2, .5);
+    const g = rnd(.5, .82);
+    const col = [g * .66, g * .71, g * .78];
+    put(CONN, [a[0], a[1], z], col, [0, 0, 0], rand(), 0);
+    put(CONN, [b[0], b[1], z], col, [0, 0, 0], rand(), 0);
+    made++;
+  }
+}
+
+const VS = `
+attribute vec3 aPos,aCol,aVec;
+attribute vec2 aSF;
+uniform mat3 uR;
+uniform float uT,uF,uAsp,uPs,uAlpha,uBias,uHair,uFlowAmp,uPalette;
+varying vec4 vC;
+
+vec3 flow(vec3 p,float t){
+  return vec3(
+    sin(p.y*1.9+t*.55)+.6*sin(p.z*3.1+p.x*1.3+t*.37),
+    sin(p.x*2.2+t*.47+1.7)+.6*sin(p.z*2.7-t*.41+p.y*.9),
+    sin(p.x*2.9+p.y*1.1+t*.43)+.6*sin(p.y*2.5-t*.52)
+  );
+}
+
+vec3 gradeColor(vec3 c,float mode){
+  if(mode<0.5) return c;
+  float lum=dot(c,vec3(.299,.587,.114));
+  if(mode<1.5){
+    vec3 lilac=mix(vec3(.54,.50,.74),vec3(.94,.93,.99),smoothstep(.04,.9,lum));
+    return clamp(mix(c,lilac,.42)+c*.5,0.,1.);
+  }
+  if(mode<2.5){
+    vec3 warm=vec3(c.r*1.08+.10,c.g*.86+.05,c.b*.70+.02);
+    return clamp(mix(c,warm,.72),0.,1.);
+  }
+  vec3 mono=mix(vec3(.34,.33,.32),vec3(.99,.98,.96),smoothstep(.04,.9,lum));
+  return clamp(mix(c,mono,.74),0.,1.);
+}
+
+void main(){
+  float s=aSF.x,tip=aSF.y;
+  vec3 p=aPos;
+  p+=uFlowAmp*.045*flow(p,uT);
+  p+=uFlowAmp*.012*flow(p*3.7+4.,uT*1.9);
+  p+=uFlowAmp*.0035*vec3(
+    sin(uT*2.3+s*90.),
+    cos(uT*2.9+s*70.),
+    sin(uT*1.7+s*50.)
+  );
+  vec3 hv=aVec*uHair*(.7+.5*sin(uT*1.4+s*40.));
+  hv+=uFlowAmp*length(aVec)*.4*vec3(
+    sin(uT*2.1+s*61.),
+    cos(uT*1.7+s*47.),
+    sin(uT*1.3+s*29.)
+  );
+  p+=tip*hv;
+  vec3 q=uR*p;
+  float w=6.-q.z;
+  gl_Position=vec4(
+    q.x*uF/uAsp,
+    (q.y+.30)*uF,
+    (-q.z*.15-uBias)*w,
+    w
+  );
+  gl_PointSize=uPs*6./w;
+  vC=vec4(gradeColor(aCol,uPalette),uAlpha*(1.-.45*tip));
+}
+`;
+
+const FS = `
+precision mediump float;
+uniform float uSoftPoint;
+varying vec4 vC;
+void main(){
+  if(uSoftPoint > 0.5){
+    vec2 d = gl_PointCoord - 0.5;
+    float r2 = dot(d, d);
+    if(r2 > 0.25) discard;
+    float edge = smoothstep(0.25, 0.08, r2);
+    gl_FragColor = vec4(vC.rgb * (0.88 + 0.22 * edge), vC.a);
+    return;
+  }
+  gl_FragColor=vC;
+}
+`;
+
+function sh(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    throw new Error(gl.getShaderInfoLog(s));
+  }
+  return s;
+}
+
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+  throw new Error(gl.getProgramInfoLog(prog));
+}
+gl.useProgram(prog);
+
+const loc = {};
+for (const n of ['aPos', 'aCol', 'aVec', 'aSF'])
+  loc[n] = gl.getAttribLocation(prog, n);
+
+const U = {};
+for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair', 'uFlowAmp', 'uPalette', 'uSoftPoint'])
+  U[n] = gl.getUniformLocation(prog, n);
+
+function createBuffer(arr) {
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+  return { b, n: arr.length / 11 };
+}
+
+let B = null;
+function uploadScene(newSeed) {
+  buildScene(newSeed);
+  if (B) {
+    gl.deleteBuffer(B.pts.b);
+    gl.deleteBuffer(B.hair.b);
+    gl.deleteBuffer(B.conn.b);
+  }
+  B = {
+    pts: createBuffer(PTS),
+    hair: createBuffer(HAIR),
+    conn: createBuffer(CONN)
+  };
+  PTS = [];
+  HAIR = [];
+  CONN = [];
+  surfSamples = [];
+  document.getElementById('seedBadge').textContent = `№ ${currentSeed}`;
+  document.getElementById('vertexCount').textContent =
+    `${B.pts.n.toLocaleString()} pts · ${(B.conn.n / 2).toLocaleString()} lines · ${(B.hair.n / 2).toLocaleString()} hairs`;
+}
+
+uploadScene(INITIAL_SEED);
+
+function bind(o) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, o.b);
+  const S = 44;
+  gl.enableVertexAttribArray(loc.aPos);
+  gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, S, 0);
+  gl.enableVertexAttribArray(loc.aCol);
+  gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, S, 12);
+  gl.enableVertexAttribArray(loc.aVec);
+  gl.vertexAttribPointer(loc.aVec, 3, gl.FLOAT, false, S, 24);
+  gl.enableVertexAttribArray(loc.aSF);
+  gl.vertexAttribPointer(loc.aSF, 2, gl.FLOAT, false, S, 36);
+}
+
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth;
+  H = innerHeight;
+  cv.width = W * DPR;
+  cv.height = H * DPR;
+  gl.viewport(0, 0, cv.width, cv.height);
+}
+addEventListener('resize', resize);
+resize();
+
+// Studio state — defaults tuned to the reference photograph
+const state = {
+  paused: false,
+  flowAmp: 0.8,
+  flowSpeed: 0.85,
+  pointScale: 1.0,
+  connAlpha: 0.08,
+  hairAlpha: 0.5,
+  showPts: true,
+  showConn: true,
+  showHair: true,
+  palette: 0,
+  softPoints: true
+};
+
+const PALETTE_BG = [
+  [0.957, 0.937, 0.906],
+  [0.949, 0.941, 0.969],
+  [0.984, 0.945, 0.906],
+  [0.965, 0.961, 0.953]
+];
+
+// Camera: gentle cursor parallax + drag orbit + wheel/pinch zoom
+const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+const cam = { yaw: 0, pitch: 0, tyaw: 0, tpitch: 0, zoom: 1, tzoom: 1 };
+let dragging = false;
+let lastX = 0, lastY = 0;
+let activePointers = new Map();
+let pinchStartDist = 0;
+let pinchStartZoom = 1;
+let interacted = false;
+
+function markInteracted() {
+  if (!interacted) {
+    interacted = true;
+    const hint = document.getElementById('hintPill');
+    if (hint) hint.style.opacity = '0';
+  }
+}
+
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePointers.size === 1) {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+  } else if (activePointers.size === 2) {
+    dragging = false;
+    const pts = [...activePointers.values()];
+    pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    pinchStartZoom = cam.tzoom;
+  }
+  markInteracted();
+});
+
+addEventListener('pointermove', e => {
+  mouse.tx = (e.clientX / W) * 2 - 1;
+  mouse.ty = (e.clientY / H) * 2 - 1;
+});
+
+cv.addEventListener('pointermove', e => {
+  if (activePointers.has(e.pointerId)) {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
+  if (activePointers.size === 2) {
+    const pts = [...activePointers.values()];
+    const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    if (pinchStartDist > 0) {
+      cam.tzoom = clamp(pinchStartZoom * (dist / pinchStartDist), 0.6, 2.4);
+    }
+    return;
+  }
+  if (dragging) {
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    cam.tyaw = clamp(cam.tyaw + dx * 0.0055, -0.85, 0.85);
+    cam.tpitch = clamp(cam.tpitch + dy * 0.0042, -0.45, 0.45);
+  }
+});
+
+function endPointer(e) {
+  activePointers.delete(e.pointerId);
+  if (activePointers.size === 0) {
+    dragging = false;
+  } else if (activePointers.size === 1) {
+    const remaining = [...activePointers.values()][0];
+    dragging = true;
+    lastX = remaining.x;
+    lastY = remaining.y;
+  }
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const factor = Math.exp(-e.deltaY * 0.0012);
+  cam.tzoom = clamp(cam.tzoom * factor, 0.6, 2.4);
+  markInteracted();
+}, { passive: false });
+
+cv.addEventListener('dblclick', () => {
+  resetCamera();
+  showToast('View centered');
+});
+
+function resetCamera() {
+  cam.tyaw = 0;
+  cam.tpitch = 0;
+  cam.tzoom = 1;
+}
+
+// Toast
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden-toast');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden-toast'), 1800);
+}
+
+// UI bindings
+const btnPlay = document.getElementById('btnPlay');
+const iconPause = document.getElementById('iconPause');
+const iconPlay = document.getElementById('iconPlay');
+const drawer = document.getElementById('drawer');
+const btnDrawer = document.getElementById('btnDrawer');
+
+function setPaused(p) {
+  state.paused = p;
+  iconPause.classList.toggle('hidden', p);
+  iconPlay.classList.toggle('hidden', !p);
+}
+btnPlay.addEventListener('click', () => setPaused(!state.paused));
+
+btnDrawer.addEventListener('click', () => {
+  drawer.classList.toggle('closed');
+  const open = !drawer.classList.contains('closed');
+  btnDrawer.classList.toggle('active', open);
+});
+
+document.getElementById('btnResetCam').addEventListener('click', () => {
+  resetCamera();
+  showToast('Camera reset');
+});
+
+function takeSnapshot() {
+  const link = document.createElement('a');
+  link.download = `lily-point-lines-sky-blush-${currentSeed}.png`;
+  link.href = cv.toDataURL('image/png');
+  link.click();
+  showToast('PNG snapshot saved');
+}
+document.getElementById('btnSnap').addEventListener('click', takeSnapshot);
+
+// Palettes
+const paletteBtns = document.querySelectorAll('.palette-btn');
+function setPalette(idx) {
+  state.palette = idx;
+  paletteBtns.forEach(btn => {
+    btn.classList.toggle('on', Number(btn.dataset.palette) === idx);
+  });
+}
+paletteBtns.forEach(btn => {
+  btn.addEventListener('click', () => setPalette(Number(btn.dataset.palette)));
+});
+
+// Layer toggles
+function bindLayerBtn(id, key) {
+  const el = document.getElementById(id);
+  const sync = () => el.classList.toggle('on', state[key]);
+  el.addEventListener('click', () => {
+    state[key] = !state[key];
+    sync();
+  });
+  return sync;
+}
+const syncPts = bindLayerBtn('togPts', 'showPts');
+const syncConn = bindLayerBtn('togConn', 'showConn');
+const syncHair = bindLayerBtn('togHair', 'showHair');
+
+// Sliders
+function bindSlider(slId, valId, key, fmt) {
+  const sl = document.getElementById(slId);
+  const vl = document.getElementById(valId);
+  const update = () => {
+    state[key] = parseFloat(sl.value);
+    vl.textContent = fmt(state[key]);
+  };
+  sl.addEventListener('input', update);
+  return v => {
+    sl.value = v;
+    update();
+  };
+}
+const setFlow = bindSlider('slFlow', 'valFlow', 'flowAmp', v => `${v.toFixed(2)}×`);
+const setSpeed = bindSlider('slSpeed', 'valSpeed', 'flowSpeed', v => `${v.toFixed(2)}×`);
+const setSize = bindSlider('slSize', 'valSize', 'pointScale', v => `${v.toFixed(2)}×`);
+const setConn = bindSlider('slConn', 'valConn', 'connAlpha', v => `${Math.round(v * 100)}%`);
+const setHair = bindSlider('slHair', 'valHair', 'hairAlpha', v => `${Math.round(v * 100)}%`);
+
+// Soft point toggle
+const togSoft = document.getElementById('togSoft');
+function setSoftPoints(on) {
+  state.softPoints = on;
+  togSoft.setAttribute('aria-pressed', String(on));
+  togSoft.classList.toggle('on', on);
+}
+togSoft.addEventListener('click', () => setSoftPoints(!state.softPoints));
+
+// Specimen seeds
+function randomSeed() {
+  return (Math.floor(Math.random() * 89999999) + 10000000) >>> 0;
+}
+document.getElementById('btnRegen').addEventListener('click', () => {
+  const nextSeed = randomSeed();
+  uploadScene(nextSeed);
+  showToast(`Specimen № ${nextSeed}`);
+});
+
+document.getElementById('btnOrigSeed').addEventListener('click', () => {
+  if (currentSeed !== INITIAL_SEED) {
+    uploadScene(INITIAL_SEED);
+    showToast(`Restored № ${INITIAL_SEED}`);
+  }
+});
+
+document.getElementById('btnResetParams').addEventListener('click', () => {
+  setFlow(0.8);
+  setSpeed(0.85);
+  setSize(1.0);
+  setConn(0.08);
+  setHair(0.5);
+  setPalette(0);
+  setSoftPoints(true);
+  state.showPts = true; syncPts();
+  state.showConn = true; syncConn();
+  state.showHair = true; syncHair();
+  resetCamera();
+  showToast('Defaults restored');
+});
+
+// Keyboard shortcuts
+addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (e.key === ' ') {
+    setPaused(!state.paused);
+    e.preventDefault();
+  } else if (e.key === 'h' || e.key === 'H') {
+    document.body.classList.toggle('ui-hidden');
+  } else if (e.key === 'c' || e.key === 'C') {
+    document.body.classList.remove('ui-hidden');
+    drawer.classList.toggle('closed');
+    btnDrawer.classList.toggle('active', !drawer.classList.contains('closed'));
+  } else if (e.key === 's' || e.key === 'S') {
+    takeSnapshot();
+  } else if (e.key === '0') {
+    resetCamera();
+    showToast('Camera reset');
+  } else if (e.key === 'r' || e.key === 'R') {
+    const nextSeed = randomSeed();
+    uploadScene(nextSeed);
+    showToast(`Specimen № ${nextSeed}`);
+  }
+});
+
+// Render loop — the whole bouquet fits the frame in portrait or landscape.
+// gl_Position is divided by w = 6 - q.z, so the scale is multiplied by 6
+// to obtain the intended screen size (otherwise the bouquet collapses to a dot).
+let t = 0, last = performance.now();
+const FIT_H = 12 / 4.9;
+
+function frameLoop(now) {
+  const dt = Math.min(.05, (now - last) / 1000);
+  last = now;
+  if (!state.paused) t += dt * state.flowSpeed;
+
+  mouse.x += (mouse.tx - mouse.x) * .05;
+  mouse.y += (mouse.ty - mouse.y) * .05;
+  cam.yaw += (cam.tyaw - cam.yaw) * .08;
+  cam.pitch += (cam.tpitch - cam.pitch) * .08;
+  cam.zoom += (cam.tzoom - cam.zoom) * .09;
+
+  const ay = Math.sin(t * .23) * .07 + mouse.x * .16 + cam.yaw;
+  const ax = Math.sin(t * .17 + 1) * .03 + mouse.y * .09 + cam.pitch;
+  const cy = Math.cos(ay), sy = Math.sin(ay);
+  const cx = Math.cos(ax), sx = Math.sin(ax);
+  const R = [
+    cy, sx * sy, -cx * sy,
+    0, cx, sx,
+    sy, -sx * cy, cx * cy
+  ];
+
+  const asp = cv.width / cv.height;
+  const bg = PALETTE_BG[state.palette];
+
+  gl.depthMask(true);
+  gl.clearColor(bg[0], bg[1], bg[2], 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+
+  gl.uniformMatrix3fv(U.uR, false, R);
+  gl.uniform1f(U.uT, t);
+  gl.uniform1f(U.uAsp, asp);
+  gl.uniform1f(U.uF, FIT_H * cam.zoom);
+  const ps = Math.max(1.6, Math.min(cv.height, cv.width * 1.2) / 900 * 2.8);
+  gl.uniform1f(U.uPs, ps * state.pointScale * Math.pow(cam.zoom, .3));
+  gl.uniform1f(U.uHair, 1 + .45 * Math.sin(t * .55));
+  gl.uniform1f(U.uFlowAmp, state.flowAmp);
+  gl.uniform1f(U.uPalette, state.palette);
+
+  // 1. Opaque botanical point cloud
+  if (state.showPts) {
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    gl.uniform1f(U.uAlpha, 1);
+    gl.uniform1f(U.uBias, 0);
+    gl.uniform1f(U.uSoftPoint, state.softPoints ? 1 : 0);
+    bind(B.pts);
+    gl.drawArrays(gl.POINTS, 0, B.pts.n);
+  }
+
+  // 2. Alpha-blended filaments and edge hairs
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  gl.uniform1f(U.uSoftPoint, 0);
+
+  if (state.showConn && state.connAlpha > 0.001) {
+    gl.uniform1f(U.uAlpha, state.connAlpha);
+    gl.uniform1f(U.uBias, 0);
+    bind(B.conn);
+    gl.drawArrays(gl.LINES, 0, B.conn.n);
+  }
+
+  if (state.showHair && state.hairAlpha > 0.001) {
+    gl.uniform1f(U.uAlpha, state.hairAlpha);
+    gl.uniform1f(U.uBias, .004);
+    bind(B.hair);
+    gl.drawArrays(gl.LINES, 0, B.hair.n);
+  }
+
+  requestAnimationFrame(frameLoop);
+}
+requestAnimationFrame(frameLoop);
+</script>
+</body>
+</html>
